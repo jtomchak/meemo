@@ -1,5 +1,7 @@
 # Meemo
 
+**[meemo.jtomchak.com →](https://jtomchak.github.io/meemo/)** — download the notarized DMG
+
 A macOS emoji picker in the spirit of Rocket — rebuilt from scratch with
 SwiftUI + AppKit for macOS 26/27. Type `:` anywhere, search, hit return.
 
