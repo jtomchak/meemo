@@ -1,0 +1,12 @@
+.build/
+Meemo.app
+data/cldr.zip
+.DS_Store
+
+# distribution artifacts
+dist/
+*.dmg
+*.zip
+icon-src/draw_meemo
+dummycheck.swift
+wincheck.swift
