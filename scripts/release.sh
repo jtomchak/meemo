@@ -40,6 +40,18 @@ xcrun stapler staple "dist/Meemo-${VERSION}.dmg"
 
 echo "== Gatekeeper verification =="
 spctl --assess -vv -t execute Meemo.app
-spctl --assess -vv -t open "dist/Meemo-${VERSION}.dmg"
+# spctl cannot usefully assess disk images directly ("no usable signature" /
+# "Insufficient Context" on perfectly notarized+stapled DMGs). Verify the way
+# an end user experiences it: mount the DMG and assess the app inside.
+MOUNT="$(mktemp -d)"
+if hdiutil attach "dist/Meemo-${VERSION}.dmg" -mountpoint "$MOUNT" -nobrowse >/dev/null 2>&1; then
+    spctl --assess -vv -t execute "$MOUNT/Meemo.app"
+    codesign --verify --strict "$MOUNT/Meemo.app"
+    hdiutil detach "$MOUNT" >/dev/null 2>&1
+else
+    rm -rf "$MOUNT"
+    echo "ERROR: DMG failed to mount" >&2
+    exit 1
+fi
 
 echo "released: dist/Meemo-${VERSION}.dmg (Meemo ${VERSION})"
