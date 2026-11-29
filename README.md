@@ -11,6 +11,35 @@ SwiftUI + AppKit for macOS 26/27. Type `:` anywhere, search, hit return.
 open Meemo.app
 ```
 
+## Distribution (notarized DMG)
+
+One-time credential setup (requires an Apple Developer account with
+Developer ID, and an app-specific password from appleid.apple.com):
+
+```bash
+xcrun notarytool store-credentials meemo-notary \
+  --apple-id <your-apple-id> \
+  --password <app-specific-password> \
+  --team-id NSLC4354J7
+```
+
+Then, for every release:
+
+```bash
+./scripts/release.sh
+```
+
+This builds with Hardened Runtime + secure timestamp under the Developer ID
+identity, submits to Apple's notary service, staples the app and the DMG,
+and verifies both through Gatekeeper (`spctl --assess`). The artifact lands
+in `dist/Meemo-<version>.dmg`.
+
+The build signs automatically with the first "Developer ID Application"
+identity in your keychain; the Accessibility (TCC) grant survives rebuilds
+under that identity (ad-hoc signing does not).
+
+## How it works
+
 Then grant **Accessibility** permission (System Settings → Privacy & Security
 → Accessibility → add Meemo). The first launch shows the system prompt; the
 menu-bar item also has a direct shortcut to the pane. Meemo retries the event
