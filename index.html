@@ -203,6 +203,15 @@ h2 em{font-style:italic;color:var(--gold-hot)}
 .card .ic{font-size:26px;margin-bottom:14px;display:block}
 .card h3{font-size:18.5px;font-weight:600;margin-bottom:8px;letter-spacing:-.01em}
 .card p{color:var(--muted);font-size:15.5px;line-height:1.55}
+.card .new{
+  display:inline-block;vertical-align:3px;margin-left:8px;padding:2px 8px;border-radius:999px;
+  font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--gold-hot);background:var(--gold-dim);
+}
+.card kbd{
+  font-family:var(--mono);font-size:.85em;color:var(--gold-hot);white-space:nowrap;
+  border:1px solid var(--line-strong);border-radius:6px;padding:1px 6px;
+}
 .card code{
   font-family:var(--mono);font-size:.85em;color:var(--gold-hot);
   background:var(--gold-dim);border-radius:6px;padding:2px 7px;
@@ -264,9 +273,9 @@ footer .made{display:flex;gap:8px;align-items:center}
     <div class="eyebrow"><span class="dot"></span>Free &amp; open source &middot; macOS 26+</div>
     <h1>Type <span class="colon">:</span><br>get <em>emoji.</em></h1>
     <p class="sub">Meemo is the emoji picker your Mac has been missing — <strong>notarized, lightweight, and delightful</strong>. A modern tribute to Rocket, rebuilt with SwiftUI for macOS 26 and 27.</p>
-    <a class="download" id="downloadBtn" href="https://github.com/jtomchak/meemo/releases/download/v0.1.2/Meemo-0.1.2.dmg">
+    <a class="download" id="downloadBtn" href="https://github.com/jtomchak/meemo/releases/download/v0.2.0/Meemo-0.2.0.dmg">
       <span class="dm">🫠</span>
-      <span>Download for Mac<small id="dlMeta">v0.1.2 &middot; notarized DMG</small></span>
+      <span>Download for Mac<small id="dlMeta">v0.2.0 &middot; notarized DMG</small></span>
     </a>
     <div class="meta" id="dlSha">Developer ID signed &middot; hardened runtime &middot; <a href="https://github.com/jtomchak/meemo/releases">all releases</a></div>
 
@@ -298,12 +307,12 @@ footer .made{display:flex;gap:8px;align-items:center}
     <h2>Small app, <em>sharp edges.</em></h2>
     <p class="lead">Every detail behaves the way you'd expect from a native Mac tool, because it is one.</p>
     <div class="features">
+      <div class="card"><span class="ic">⚡️</span><h3>Any shortcut you like<span class="new">New in 0.2</span></h3><p>Rather press <kbd>⌘:</kbd>, <kbd>⌃⌥E</kbd> or <kbd>F13</kbd>? Record any key combination in Settings. It opens the picker anywhere, and pressing it again closes it. Plain colons go back to being plain text.</p></div>
       <div class="card"><span class="ic">⌨️</span><h3>Boundary-aware trigger</h3><p>Type <code>:</code> anywhere to summon the picker — but <code>10:45</code>, <code>end:</code> and <code>café:</code> stay ordinary text. Colons after letters or numbers are never hijacked.</p></div>
       <div class="card"><span class="ic">🪄</span><h3>Inserted &amp; copied</h3><p>Every pick lands at your caret <em>and</em> on your clipboard, ready to paste anywhere else. Works over the text you're writing, without stealing focus.</p></div>
       <div class="card"><span class="ic">🔎</span><h3>3,963 current emoji</h3><p>Built from Unicode's 2026 <code>emoji-test.txt</code> and CLDR keywords. Fuzzy typeahead, ranked by what you actually use.</p></div>
       <div class="card"><span class="ic">🚫</span><h3>Escape remembers</h3><p>Dismiss the picker once and it stays quiet for that text field until you refocus. Suppress it per-app too — Terminal users, rejoice.</p></div>
-      <div class="card"><span class="ic">🎨</span><h3>Liquid Glass native</h3><p>SwiftUI + AppKit for macOS 26/27, with a layered Icon Composer app icon. It feels like the system drew it.</p></div>
-      <div class="card"><span class="ic">🔒</span><h3>Notarized &amp; open source</h3><p>Apple-notarized, Developer&nbsp;ID signed with hardened runtime, MIT-licensed on GitHub. No telemetry, no accounts, no nonsense.</p></div>
+      <div class="card"><span class="ic">🔒</span><h3>Native, notarized &amp; open</h3><p>SwiftUI + AppKit for macOS 26/27 with a Liquid Glass icon. Apple-notarized, Developer&nbsp;ID signed with hardened runtime, MIT-licensed on GitHub. No telemetry, no accounts, no nonsense.</p></div>
     </div>
   </section>
 
@@ -313,16 +322,16 @@ footer .made{display:flex;gap:8px;align-items:center}
     <div class="steps">
       <div class="step"><h3>Drag to Applications</h3><p>Open the DMG and drag Meemo into <code>/Applications</code>. Launch it once — a 🫠 appears in your menu bar.</p></div>
       <div class="step"><h3>Grant Accessibility</h3><p>Meemo asks once; the permission is what lets it hear <code>:</code> globally and insert emoji at your caret.</p></div>
-      <div class="step"><h3>Type a colon</h3><p>Anywhere. A search box appears next to your caret — type a name, hit <code>return</code>, keep writing.</p></div>
+      <div class="step"><h3>Type a colon</h3><p>Anywhere, or press your own shortcut. A search box appears next to your caret. Type a name, hit <code>return</code>, keep writing.</p></div>
     </div>
   </section>
 
   <div class="cta">
     <h2>Make your Mac <em>emoji-fluent.</em></h2>
     <p>Free forever. Open source forever.</p>
-    <a class="download" id="downloadBtn2" href="https://github.com/jtomchak/meemo/releases/download/v0.1.2/Meemo-0.1.2.dmg">
+    <a class="download" id="downloadBtn2" href="https://github.com/jtomchak/meemo/releases/download/v0.2.0/Meemo-0.2.0.dmg">
       <span class="dm">🫠</span>
-      <span>Download <small id="dlMeta2">Meemo-0.1.2.dmg</small></span>
+      <span>Download <small id="dlMeta2">Meemo-0.2.0.dmg</small></span>
     </a>
     <div class="meta">or <a href="https://github.com/jtomchak/meemo">build it yourself</a> — two commands, one script</div>
   </div>
