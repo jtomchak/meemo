@@ -1,3 +1,4 @@
+import MeemoCore
 import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
@@ -19,12 +20,18 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Trigger") {
-                Picker("Trigger character", selection: $store.triggerCharacter) {
-                    ForEach([":", ";", "=", "-"], id: \.self) { char in
-                        Text("Type \(char)").tag(char)
+                LabeledContent("Open picker with") {
+                    HStack(spacing: 8) {
+                        Menu(store.trigger.displayName) {
+                            ForEach(TriggerKey.characterPresets, id: \.self) { char in
+                                Button("Type \(char)") { store.trigger = .character(char) }
+                            }
+                        }
+                        .fixedSize()
+                        TriggerRecorderButton(trigger: $store.trigger)
                     }
                 }
-                Text("Type the trigger character in any app to open the picker. Requires Accessibility permission.")
+                Text(triggerHelp)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -100,6 +107,13 @@ struct SettingsView: View {
         }
     }
 
+    private var triggerHelp: String {
+        if store.trigger.isShortcut {
+            return "Press the shortcut in any app to open the picker; press it again to close it. Requires Accessibility permission."
+        }
+        return "Type the trigger character in any app to open the picker, or record any key combination (such as ⌘:). Requires Accessibility permission."
+    }
+
     /// Adds any application via a file picker: resolves its bundle ID and
     /// display name from the app bundle's Info.plist.
     private func pickApplication() {
@@ -121,5 +135,61 @@ struct SettingsView: View {
             ?? (info?["CFBundleName"] as? String)
             ?? url.deletingPathExtension().lastPathComponent
         store.setSuppressed(bundleID, name: name, suppressed: true)
+    }
+}
+
+/// Records the next keystroke as the trigger. Escape cancels; keystrokes that
+/// would hijack typing (a plain letter, digit, space, Return…) are refused.
+struct TriggerRecorderButton: View {
+    @Binding var trigger: TriggerKey
+
+    @State private var recording = false
+    @State private var rejected = false
+    @State private var monitor: Any?
+
+    var body: some View {
+        Button(recording ? (rejected ? "Add ⌘, ⌃ or ⌥…" : "Press keys…") : "Record Shortcut…") {
+            recording ? stop() : start()
+        }
+        .accessibilityLabel(recording ? "Press the new trigger keys" : "Record trigger shortcut")
+        .onDisappear { stop() }
+    }
+
+    private func start() {
+        rejected = false
+        recording = true
+        // A local monitor sees key equivalents (⌘-chords) before menus do.
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let code = UInt16(event.keyCode)
+            let flags = event.modifierFlags
+            if code == 53, flags.isDisjoint(with: [.command, .control, .option, .shift]) {
+                stop()
+                return nil
+            }
+            var modifiers: TriggerModifiers = []
+            if flags.contains(.control) { modifiers.insert(.control) }
+            if flags.contains(.option) { modifiers.insert(.option) }
+            if flags.contains(.shift) { modifiers.insert(.shift) }
+            if flags.contains(.command) { modifiers.insert(.command) }
+            if let recorded = TriggerKey.recorded(
+                keyCode: code,
+                modifiers: modifiers,
+                characters: event.charactersIgnoringModifiers ?? ""
+            ) {
+                trigger = recorded
+                stop()
+            } else {
+                rejected = true
+                NSSound.beep()
+            }
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        recording = false
+        rejected = false
     }
 }

@@ -1,3 +1,4 @@
+import MeemoCore
 import AppKit
 import ApplicationServices
 import os
@@ -43,7 +44,12 @@ enum MessagesInsertionTest {
         // Open and search through the real event tap. Confirm via the picker's
         // production handler, never by posting Return (which could send a chat
         // if the tap were disabled or the panel closed).
-        postCharacter(store.triggerCharacter)
+        switch store.trigger {
+        case .character(let character):
+            postCharacter(character)
+        case .shortcut(let keyCode, let modifiers, _):
+            postShortcut(keyCode: keyCode, modifiers: modifiers)
+        }
         try? await Task.sleep(for: .milliseconds(700))
         guard panel.isPanelVisible else {
             log.error("Messages test FAIL: trigger did not open the picker")
@@ -112,6 +118,20 @@ enum MessagesInsertionTest {
             let event = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down)
             event?.flags = []
             event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event?.post(tap: .cghidEventTap)
+        }
+    }
+
+    private static func postShortcut(keyCode: UInt16, modifiers: TriggerModifiers) {
+        var flags: CGEventFlags = []
+        if modifiers.contains(.control) { flags.insert(.maskControl) }
+        if modifiers.contains(.option) { flags.insert(.maskAlternate) }
+        if modifiers.contains(.shift) { flags.insert(.maskShift) }
+        if modifiers.contains(.command) { flags.insert(.maskCommand) }
+        let source = CGEventSource(stateID: .privateState)
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: down)
+            event?.flags = flags
             event?.post(tap: .cghidEventTap)
         }
     }

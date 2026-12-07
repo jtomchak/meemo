@@ -49,8 +49,14 @@ tap automatically every 2 s until permission is granted.
 
 ## How it works
 
-- **Trigger** (`TriggerMonitor`): a `CGEventTap` swallows `:` typed in any
-  app and opens the picker, except immediately after a letter or number:
+- **Trigger** (`TriggerMonitor`, `TriggerKey`): a `CGEventTap` swallows the
+  trigger in any app and opens the picker. The trigger is either a typed
+  character or any key combination recorded in Settings (⌘:, ⌃⌥E, F13…).
+  A combination matches on key code + exact modifiers, always opens (word
+  boundary and Escape dismissal don't apply), and closes the picker when
+  pressed again; keys that would hijack typing (a plain letter, digit, space,
+  Return, arrows) can't be recorded. The default `:` opens the picker except
+  immediately after a letter or number:
   `10:45`, `end:`, and `café:` remain ordinary text. It reads a short prefix
   before the caret with bounded AX timeouts, falling back to the last typed
   character when the app exposes no caret context. Empty fields and whitespace
@@ -76,7 +82,7 @@ tap automatically every 2 s until permission is granted.
   9 categories, skin-tone variants precomputed per base. Search is an in-memory
   index (short-name prefix > keyword prefix > substring > fuzzy subsequence,
   boosted by usage counts).
-- **Settings**: trigger character, default skin tone, leave-on-clipboard,
+- **Settings**: trigger (preset character or recorded shortcut), default skin tone, leave-on-clipboard,
   launch-at-login (`SMAppService`).
 - **App suppression** (Rocket's `deactivated-apps`): the menu bar item shows
   "Suppress in <frontmost app>" and a "Suppressed Apps" submenu for managing

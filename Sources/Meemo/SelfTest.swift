@@ -1,4 +1,5 @@
 import AppKit
+import MeemoCore
 import os
 import SwiftUI
 
@@ -17,6 +18,10 @@ private let log = Logger(subsystem: "com.meemo.emoji", category: "selftest")
 ///   4. Presses Return → the picker must insert 😀 into the focused
 ///      field via AX.
 ///   5. Reads the field back and reports PASS/FAIL.
+///   6. Suppression, then a key-combination trigger (⌘:) end to end.
+///
+/// The colon phases run against ":" whatever the user's trigger is; the
+/// user's setting is restored afterwards and never written.
 @MainActor
 final class SelfTest {
     private let panel: PanelController
@@ -60,7 +65,11 @@ final class SelfTest {
         }
 
         monitor.setSelfTest(true)
-        defer { monitor.setSelfTest(false) }
+        monitor.setTrigger(.character(":"))
+        defer {
+            monitor.setSelfTest(false)
+            monitor.setTrigger(store.trigger)
+        }
 
         guard await verifyColonBoundaries() else {
             cleanup()
@@ -151,8 +160,10 @@ final class SelfTest {
         pass = pass && !panel.isPanelVisible
         store.setSuppressed(ownBundleID, name: "Meemo Self-Test", suppressed: false)
 
+        pass = await verifyShortcutTrigger() && pass
+
         if pass {
-            log.info("selftest: PASS — trigger, routing, insertion, clipboard, and suppression all verified")
+            log.info("selftest: PASS — trigger, routing, insertion, clipboard, suppression, and shortcut trigger all verified")
         } else {
             log.error("selftest: FAIL — see phase results above")
         }
@@ -167,7 +178,6 @@ final class SelfTest {
 
     /// Regression cases: colons within ordinary text must reach the editor.
     private func verifyColonBoundaries() async -> Bool {
-        guard store.triggerCharacter == ":" else { return true }
         for sample in ["10:45", "end:", "café:"] {
             model.text = ""
             try? await Task.sleep(for: .milliseconds(150))
@@ -216,14 +226,70 @@ final class SelfTest {
         return true
     }
 
+    /// ⌘: (Shift-Command-Semicolon, key code 41) as the trigger: it must open
+    /// the picker anywhere — even right after a word and after Escape — never
+    /// leak into the field, close the picker when pressed again, and leave a
+    /// plain ":" as ordinary text.
+    private func verifyShortcutTrigger() async -> Bool {
+        let shortcut = TriggerKey.shortcut(keyCode: 41, modifiers: [.command, .shift], label: "⌘:")
+        monitor.setTrigger(shortcut)
+        defer { monitor.setTrigger(.character(":")) }
+        model.text = "word"
+        try? await Task.sleep(for: .milliseconds(150))
+        guard let editor = window?.firstResponder as? NSTextView else {
+            log.error("selftest: shortcut BLOCKED — test editor lost focus")
+            return false
+        }
+        editor.setSelectedRange(NSRange(location: 4, length: 0))
+
+        postKey(41, flags: [.maskCommand, .maskShift])
+        try? await Task.sleep(for: .milliseconds(600))
+        guard panel.isPanelVisible, model.text == "word" else {
+            log.error("selftest: shortcut FAIL — ⌘: did not open the picker after a word (text='\(self.model.text, privacy: .public)')")
+            panel.close()
+            return false
+        }
+        postKey(41, flags: [.maskCommand, .maskShift])
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !panel.isPanelVisible, model.text == "word" else {
+            log.error("selftest: shortcut FAIL — pressing ⌘: again did not close the picker")
+            panel.close()
+            return false
+        }
+        // Escape dismissal does not disarm a deliberate shortcut.
+        postKey(41, flags: [.maskCommand, .maskShift])
+        try? await Task.sleep(for: .milliseconds(600))
+        postKey(53)
+        try? await Task.sleep(for: .milliseconds(200))
+        postKey(41, flags: [.maskCommand, .maskShift])
+        try? await Task.sleep(for: .milliseconds(600))
+        guard panel.isPanelVisible else {
+            log.error("selftest: shortcut FAIL — ⌘: did not reopen after Escape")
+            return false
+        }
+        postKey(53)
+        try? await Task.sleep(for: .milliseconds(200))
+
+        postUnicode(" ")
+        postUnicode(":")
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !panel.isPanelVisible, model.text == "word :" else {
+            log.error("selftest: shortcut FAIL — plain ':' was captured while ⌘: is the trigger (text='\(self.model.text, privacy: .public)')")
+            panel.close()
+            return false
+        }
+        log.info("selftest: shortcut PASS — ⌘: opens after a word, toggles closed, survives Escape; plain ':' types normally")
+        return true
+    }
+
     /// Posts a synthetic key event through the HID session. Only works while
     /// this process is Accessibility-trusted, which is exactly the point.
-    private func postKey(_ keyCode: UInt16, shift: Bool = false) {
+    private func postKey(_ keyCode: UInt16, flags: CGEventFlags = []) {
         let source = CGEventSource(stateID: .privateState)
         func fire(_ down: Bool) {
             let event = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(keyCode), keyDown: down)
             if let event {
-                event.flags = shift ? .maskShift : []
+                event.flags = flags
                 event.post(tap: .cghidEventTap)
             }
         }
@@ -232,7 +298,6 @@ final class SelfTest {
     }
 
     private func verifyEscapeFocusSession() async -> Bool {
-        guard store.triggerCharacter == ":" else { return true }
         postUnicode(":")
         try? await Task.sleep(for: .milliseconds(500))
         guard panel.isPanelVisible else {

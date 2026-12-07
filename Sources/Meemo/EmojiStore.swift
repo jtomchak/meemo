@@ -16,17 +16,24 @@ final class EmojiStore {
 
     // MARK: Persistent settings
 
-    var triggerCharacter: String {
+    var trigger: TriggerKey {
         didSet {
-            UserDefaults.standard.set(triggerCharacter, forKey: Keys.trigger)
-            onTriggerChange?(triggerCharacter)
+            guard trigger != oldValue else { return }
+            if let data = try? JSONEncoder().encode(trigger) {
+                UserDefaults.standard.set(data, forKey: Keys.triggerKey)
+            }
+            // Keep the legacy key meaningful for older builds.
+            if let character = trigger.character {
+                UserDefaults.standard.set(character, forKey: Keys.trigger)
+            }
+            onTriggerChange?(trigger)
         }
     }
     /// -1 = keep original, 0...4 = light...dark
     var defaultSkinTone: Int {
         didSet { UserDefaults.standard.set(defaultSkinTone, forKey: Keys.skinTone) }
     }
-    var onTriggerChange: ((String) -> Void)?
+    var onTriggerChange: ((TriggerKey) -> Void)?
     var onSuppressionChange: ((Set<String>) -> Void)?
 
     /// Bundle IDs the trigger is suppressed in (Rocket's `deactivated-apps`),
@@ -47,6 +54,7 @@ final class EmojiStore {
 
     private enum Keys {
         static let trigger = "meemo.trigger"
+        static let triggerKey = "meemo.trigger-key"
         static let skinTone = "meemo.skin-tone"
         static let recents = "meemo.recents"
         static let usage = "meemo.usage"
@@ -67,7 +75,12 @@ final class EmojiStore {
         byGroup = groups
 
         let defaults = UserDefaults.standard
-        triggerCharacter = defaults.string(forKey: Keys.trigger) ?? ":"
+        if let data = defaults.data(forKey: Keys.triggerKey),
+           let saved = try? JSONDecoder().decode(TriggerKey.self, from: data) {
+            trigger = saved
+        } else {
+            trigger = .character(defaults.string(forKey: Keys.trigger) ?? ":")
+        }
         defaultSkinTone = defaults.object(forKey: Keys.skinTone) as? Int ?? -1
         recents = defaults.stringArray(forKey: Keys.recents) ?? []
         usage = defaults.dictionary(forKey: Keys.usage) as? [String: Int] ?? [:]

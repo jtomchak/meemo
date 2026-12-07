@@ -24,10 +24,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         panel.onEscape = { [weak monitor] in monitor?.dismissCurrentInput() }
         monitor.onTrigger = { [weak panel] in panel?.presentNearCaret() }
+        // A shortcut trigger pressed again while the picker is open closes it.
+        monitor.onToggleOff = { [weak panel] in panel?.close() }
         monitor.onKey = { [weak panel] code, chars in
             panel?.handleKeyEvent(keyCode: code, characters: chars)
         }
-        monitor.setTrigger(store.triggerCharacter)
+        monitor.setTrigger(store.trigger)
         store.onTriggerChange = { [weak monitor] trigger in monitor?.setTrigger(trigger) }
         store.onSuppressionChange = { [weak monitor] bundleIDs in
             monitor?.setSuppressedBundleIDs(bundleIDs)

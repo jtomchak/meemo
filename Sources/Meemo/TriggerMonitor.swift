@@ -8,8 +8,8 @@ private let log = Logger(subsystem: "com.meemo.emoji", category: "monitor")
 
 /// Global key listener built on a CGEventTap — the same mechanism Rocket uses.
 ///
-/// - While the picker is hidden: swallows the trigger character (default ":")
-///   and opens the panel.
+/// - While the picker is hidden: swallows the trigger — a typed character
+///   (default ":") or a key combination such as ⌘: — and opens the panel.
 /// - While the picker is visible: routes every unmodified keyDown to the panel
 ///   and swallows it, so the target app never receives stray keystrokes and its
 ///   AX text focus stays intact for direct insertion.
@@ -17,7 +17,7 @@ final class TriggerMonitor: @unchecked Sendable {
     final class Box: @unchecked Sendable {
         let inputFocus: InputFocusTracker
         let lock = NSLock()
-        var trigger: String = ":"
+        var trigger: TriggerKey = .default
         var panelVisible = false
         var frontmostIsSelf = false
         var frontmostBundleID: String?
@@ -27,6 +27,7 @@ final class TriggerMonitor: @unchecked Sendable {
         var lastTypedCharacter: String?
         var tap: CFMachPort?
         var onTrigger: (@Sendable @MainActor () -> Void)?
+        var onToggleOff: (@Sendable @MainActor () -> Void)?
         var onKey: (@Sendable @MainActor (CGKeyCode, String) -> Void)?
 
         init(inputFocus: InputFocusTracker) {
@@ -46,8 +47,13 @@ final class TriggerMonitor: @unchecked Sendable {
         box.inputFocus.dismissCurrentInput()
     }
 
-    func setTrigger(_ string: String) {
-        box.lock.lock(); box.trigger = string; box.lock.unlock()
+    func setTrigger(_ trigger: TriggerKey) {
+        box.lock.lock(); box.trigger = trigger; box.lock.unlock()
+    }
+
+    var trigger: TriggerKey {
+        box.lock.lock(); defer { box.lock.unlock() }
+        return box.trigger
     }
 
     func setPanelVisible(_ visible: Bool) {
@@ -86,6 +92,11 @@ final class TriggerMonitor: @unchecked Sendable {
         didSet { box.lock.lock(); box.onTrigger = onTrigger; box.lock.unlock() }
     }
 
+    /// Called when a shortcut trigger is pressed while the picker is open.
+    var onToggleOff: (@Sendable @MainActor () -> Void)? {
+        didSet { box.lock.lock(); box.onToggleOff = onToggleOff; box.lock.unlock() }
+    }
+
     var onKey: (@Sendable @MainActor (CGKeyCode, String) -> Void)? {
         didSet { box.lock.lock(); box.onKey = onKey; box.lock.unlock() }
     }
@@ -119,7 +130,7 @@ final class TriggerMonitor: @unchecked Sendable {
         let frontmost = box.frontmostBundleID ?? "(none)"
         let suppressedCount = box.suppressedBundleIDs.count
         box.lock.unlock()
-        log.info("status: accessibility trusted=\(trusted, privacy: .public), tap installed=\(installed, privacy: .public), trigger=\(trigger, privacy: .public), frontmost=\(frontmost, privacy: .public), suppressed apps=\(suppressedCount, privacy: .public)")
+        log.info("status: accessibility trusted=\(trusted, privacy: .public), tap installed=\(installed, privacy: .public), trigger=\(trigger.displayName, privacy: .public), frontmost=\(frontmost, privacy: .public), suppressed apps=\(suppressedCount, privacy: .public)")
         if trusted && !installed {
             log.error("trusted but tap missing — CGEvent.tapCreate failed")
         }
@@ -176,6 +187,7 @@ final class TriggerMonitor: @unchecked Sendable {
         let selfTest = box.selfTest
         let trigger = box.trigger
         let onTrigger = box.onTrigger
+        let onToggleOff = box.onToggleOff
         let onKey = box.onKey
         box.lock.unlock()
 
@@ -191,6 +203,12 @@ final class TriggerMonitor: @unchecked Sendable {
         )
         let string = length > 0 ? String(decoding: chars.prefix(length), as: UTF16.self) : ""
         let code = CGKeyCode(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+        var modifiers: TriggerModifiers = []
+        if flags.contains(.maskControl) { modifiers.insert(.control) }
+        if flags.contains(.maskAlternate) { modifiers.insert(.option) }
+        if flags.contains(.maskShift) { modifiers.insert(.shift) }
+        if flags.contains(.maskCommand) { modifiers.insert(.command) }
+        let isTrigger = trigger.matches(keyCode: code, modifiers: modifiers, characters: string)
 
         box.lock.lock()
         let precedingTypedCharacter = box.lastTypedCharacter
@@ -211,6 +229,14 @@ final class TriggerMonitor: @unchecked Sendable {
         }
 
         if panelVisible {
+            // The shortcut again closes the picker instead of reaching the app
+            // (⌘: is "Show Spelling and Grammar" in most Cocoa apps).
+            if trigger.isShortcut, isTrigger {
+                if let onToggleOff {
+                    DispatchQueue.main.async { MainActor.assumeIsolated { onToggleOff() } }
+                }
+                return nil
+            }
             // Pass through shortcuts (cmd-tab, cmd-v, ...) but swallow plain keys.
             if hasModifiers { return Unmanaged.passUnretained(event) }
             guard let onKey else { return Unmanaged.passUnretained(event) }
@@ -223,19 +249,21 @@ final class TriggerMonitor: @unchecked Sendable {
 
         guard !frontmostIsSelf || selfTest,
               !frontmostSuppressed,
-              !hasModifiers,
-              !trigger.isEmpty,
-              string == trigger,
+              isTrigger,
               let onTrigger else {
-            if selfTest && string == trigger {
-                log.error("selftest: trigger seen but NOT swallowed (frontSelf=\(frontmostIsSelf, privacy: .public), suppressed=\(frontmostSuppressed, privacy: .public), hasModifiers=\(hasModifiers, privacy: .public), onTrigger=\(onTrigger != nil, privacy: .public))")
+            if selfTest && isTrigger {
+                log.error("selftest: trigger seen but NOT swallowed (frontSelf=\(frontmostIsSelf, privacy: .public), suppressed=\(frontmostSuppressed, privacy: .public), onTrigger=\(onTrigger != nil, privacy: .public))")
             }
             return Unmanaged.passUnretained(event)
         }
-        guard MainActor.assumeIsolated({ box.inputFocus.allowsInvocation() }) else {
-            return Unmanaged.passUnretained(event)
+        // A key combination is deliberate: it always opens the picker. Only a
+        // typed character honors Escape dismissal and the word boundary.
+        if !trigger.isShortcut {
+            guard MainActor.assumeIsolated({ box.inputFocus.allowsInvocation() }) else {
+                return Unmanaged.passUnretained(event)
+            }
         }
-        if trigger == ":" {
+        if trigger == .character(":") {
             let prefix = TriggerCaretContext.prefixBeforeSelection() ?? precedingTypedCharacter
             guard TriggerBoundary.allowsInvocation(after: prefix) else {
                 // Pass the original event through, without injecting/replaying
@@ -244,9 +272,9 @@ final class TriggerMonitor: @unchecked Sendable {
             }
         }
         if selfTest {
-            log.info("selftest: trigger ':' swallowed")
+            log.info("selftest: trigger \(trigger.displayName, privacy: .public) swallowed")
         }
         DispatchQueue.main.async { MainActor.assumeIsolated { onTrigger() } }
-        return nil  // swallow the trigger character
+        return nil  // swallow the trigger
     }
 }
