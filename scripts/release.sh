@@ -16,8 +16,8 @@ rm -f "dist/Meemo-${VERSION}.dmg" "dist/Meemo-${VERSION}.zip"
 
 echo "== building Meemo ${VERSION} =="
 ./scripts/build-app.sh release
-codesign --verify --strict Meemo.app
-echo "codesign verified"
+codesign --verify --deep --strict Meemo.app
+echo "codesign verified (including embedded Sparkle)"
 
 echo "== submitting app for notarization (profile: ${PROFILE}) =="
 ditto -c -k --keepParent Meemo.app "dist/Meemo-${VERSION}.zip"
@@ -53,5 +53,33 @@ else
     echo "ERROR: DMG failed to mount" >&2
     exit 1
 fi
+
+# Sparkle appcast item: EdDSA-sign the final (stapled) DMG. The private key
+# lives in the login keychain (generate_keys); set SPARKLE_KEY_FILE to sign
+# from an exported key file instead (no keychain prompt).
+echo "== Sparkle appcast item =="
+BUILD="$(plutil -extract CFBundleVersion raw scripts/Info.plist)"
+MIN_OS="$(plutil -extract LSMinimumSystemVersion raw scripts/Info.plist)"
+SIGN_UPDATE=".build/artifacts/sparkle/Sparkle/bin/sign_update"
+if [ -n "${SPARKLE_KEY_FILE:-}" ]; then
+    ENCLOSURE="$("$SIGN_UPDATE" --ed-key-file "$SPARKLE_KEY_FILE" "dist/Meemo-${VERSION}.dmg")"
+else
+    ENCLOSURE="$("$SIGN_UPDATE" "dist/Meemo-${VERSION}.dmg")"
+fi
+cat > "dist/Meemo-${VERSION}.appcast-item.xml" <<ITEM
+    <item>
+      <title>Meemo ${VERSION}</title>
+      <link>https://github.com/jtomchak/meemo/releases/tag/v${VERSION}</link>
+      <sparkle:version>${BUILD}</sparkle:version>
+      <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>${MIN_OS}.0</sparkle:minimumSystemVersion>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <description><![CDATA[RELEASE_NOTES_HTML]]></description>
+      <enclosure url="https://github.com/jtomchak/meemo/releases/download/v${VERSION}/Meemo-${VERSION}.dmg"
+                 type="application/x-apple-diskimage"
+                 ${ENCLOSURE} />
+    </item>
+ITEM
+echo "appcast item: dist/Meemo-${VERSION}.appcast-item.xml (fill in RELEASE_NOTES_HTML, prepend to appcast.xml on gh-pages)"
 
 echo "released: dist/Meemo-${VERSION}.dmg (Meemo ${VERSION})"

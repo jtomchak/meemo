@@ -7,6 +7,14 @@ struct SettingsView: View {
     @Bindable var store: EmojiStore
 
     @State private var launchAtLogin = false
+    @State private var autoUpdate = true
+    private var updates: Updates? { AppDelegate.shared?.updates }
+    private var versionString: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
+    }
 
     private let toneNames = ["Light", "Medium-Light", "Medium", "Medium-Dark", "Dark"]
     private let toneEmoji = ["🏻", "🏼", "🏽", "🏾", "🏿"]
@@ -88,11 +96,22 @@ struct SettingsView: View {
             Section("General") {
                 Toggle("Launch at login", isOn: $launchAtLogin)
             }
+            Section("Updates") {
+                Toggle("Automatically check for updates", isOn: $autoUpdate)
+                LabeledContent("Meemo \(versionString)") {
+                    Button("Check Now") { updates?.checkForUpdates() }
+                        .disabled(updates == nil)
+                }
+            }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 430)
+        .frame(width: 460, height: 520)
         .onAppear {
             launchAtLogin = SMAppService.mainApp.status == .enabled
+            autoUpdate = updates?.automaticallyChecks ?? true
+        }
+        .onChange(of: autoUpdate) { _, enabled in
+            updates?.automaticallyChecks = enabled
         }
         .onChange(of: launchAtLogin) { _, enabled in
             do {

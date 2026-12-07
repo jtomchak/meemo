@@ -6,6 +6,9 @@ let package = Package(
     platforms: [
         .macOS(.v26)
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1")
+    ],
     targets: [
         .target(
             name: "MeemoCore",
@@ -13,7 +16,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "Meemo",
-            dependencies: ["MeemoCore"]
+            dependencies: [
+                "MeemoCore",
+                .product(name: "Sparkle", package: "Sparkle")
+            ]
         ),
         .testTarget(
             name: "MeemoTests",

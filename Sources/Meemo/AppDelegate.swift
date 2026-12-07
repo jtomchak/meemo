@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var shared: AppDelegate?
 
     let store = EmojiStore()
+    private(set) var updates: Updates?
     private var panel: PanelController?
     private let monitor = TriggerMonitor()
     private var frontmostObservation: Any?
@@ -15,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.shared = self
+        updates = Updates()
 
         let panel = PanelController(store: store)
         self.panel = panel
@@ -95,6 +97,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if url.host?.lowercased() == "messages-test", let panel {
                 Task { await MessagesInsertionTest.run(panel: panel, store: store) }
+            }
+            if url.host?.lowercased() == "check-for-updates" {
+                updates?.checkForUpdates()
             }
             if url.host?.lowercased() == "settings" {
                 showSettings()

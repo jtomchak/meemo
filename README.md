@@ -40,6 +40,28 @@ The build signs automatically with the first "Developer ID Application"
 identity in your keychain; the Accessibility (TCC) grant survives rebuilds
 under that identity (ad-hoc signing does not).
 
+## Auto-updates (Sparkle)
+
+Meemo updates itself with [Sparkle](https://sparkle-project.org) 2. The feed
+is `https://jtomchak.github.io/meemo/appcast.xml` (the `gh-pages` branch), and
+every update is verified against the EdDSA public key in `scripts/Info.plist`
+(`SUPublicEDKey`) as well as Apple notarization.
+
+- **Signing key**: the private key lives in the login keychain (created once
+  with `.build/artifacts/sparkle/Sparkle/bin/generate_keys`). **Back it up**
+  (`generate_keys -x <file>`, then store it in a password manager). Without
+  it, installed copies can never be updated again.
+- **Per release**: `release.sh` signs the stapled DMG with `sign_update` and
+  writes `dist/Meemo-<version>.appcast-item.xml`. To sign from an exported
+  key file instead of the keychain (and skip the keychain prompt), set
+  `SPARKLE_KEY_FILE=<file>`. Fill in the release notes, prepend the item to
+  `appcast.xml` on `gh-pages`, and attach the DMG to the GitHub release
+  `v<version>`. The enclosure URL points at that release.
+- `CFBundleVersion` must increase every release: Sparkle compares
+  `sparkle:version` against it.
+- The embedded `Sparkle.framework` is re-signed under our Developer ID by
+  `build-app.sh`. Its XPC services are dropped because Meemo isn't sandboxed.
+
 ## How it works
 
 Then grant **Accessibility** permission (System Settings → Privacy & Security
@@ -82,6 +104,10 @@ tap automatically every 2 s until permission is granted.
   9 categories, skin-tone variants precomputed per base. Search is an in-memory
   index (short-name prefix > keyword prefix > substring > fuzzy subsequence,
   boosted by usage counts).
+- **Updates** (`Updates`): `SPUStandardUpdaterController` with gentle
+  reminders. Meemo is a menu bar app, so a background-found update turns the
+  menu item into "Install Update x.y.z…" instead of opening an alert behind
+  other windows. `meemo://check-for-updates` triggers a check.
 - **Settings**: trigger (preset character or recorded shortcut), default skin tone, leave-on-clipboard,
   launch-at-login (`SMAppService`).
 - **App suppression** (Rocket's `deactivated-apps`): the menu bar item shows

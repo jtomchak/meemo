@@ -64,6 +64,12 @@ struct MeemoMenuView: View {
             }
             Divider()
         }
+        if let updates = AppDelegate.shared?.updates {
+            Button(updates.pendingVersion.map { "Install Update \($0)…" } ?? "Check for Updates…") {
+                updates.checkForUpdates()
+            }
+            .disabled(!updates.canCheckForUpdates)
+        }
         Button("Settings…") {
             AppDelegate.shared?.showSettings()
         }
