@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Meemo</title>
+    <link>https://jtomchak.github.io/meemo/appcast.xml</link>
+    <description>Updates for Meemo, the emoji picker for macOS.</description>
+    <language>en</language>
+    <item>
+      <title>Meemo 0.2.1</title>
+      <link>https://github.com/jtomchak/meemo/releases/tag/v0.2.1</link>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.2.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0.0</sparkle:minimumSystemVersion>
+      <pubDate>Mon, 07 Dec 2026 17:58:39 +0000</pubDate>
+      <description><![CDATA[<h2>Meemo 0.2.1</h2>
+<ul>
+<li><b>Automatic updates.</b> Meemo now keeps itself up to date with Sparkle. Updates are EdDSA-signed and notarized by Apple.</li>
+<li>Use <b>Check for Updates…</b> in the menu bar menu, or turn automatic checks off in Settings → Updates.</li>
+<li>If an update arrives in the background, the menu shows <b>Install Update…</b> instead of interrupting you.</li>
+</ul>
+<p>Also in 0.2: trigger the picker with any key combination, such as ⌘:, ⌃⌥E or F13 (Settings → Trigger → Record Shortcut…).</p>]]></description>
+      <enclosure url="https://github.com/jtomchak/meemo/releases/download/v0.2.1/Meemo-0.2.1.dmg"
+                 type="application/x-apple-diskimage"
+                 sparkle:edSignature="iIK9mPv+WNTIIrApQFoRzgD0megKsGTajZOeWRCrIJUvN62KVX/7QeLCbBIFU8cdjhjeZQUtyAoG/KLt8whPCQ==" length="3356882" />
+    </item>
+  </channel>
+</rss>
